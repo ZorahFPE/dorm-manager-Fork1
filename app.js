@@ -212,12 +212,11 @@
     const {data:{session}}=await supabase.auth.getSession();if(session)await afterLogin(session);
     supabase.auth.onAuthStateChange((_event,s)=>{if(s)afterLogin(s);else{user=null;$("#app").classList.add("hidden");$("#authScreen").classList.remove("hidden")}});
   }
-  document.addEventListener("click", async e => {
-    // Dark mode toggle
-    if (e.target.closest("#themeToggle")) {
-      toggleTheme();
-      return;
-    }
+  // Dark mode button listener
+$("#themeToggle").addEventListener("click", toggleTheme);
+
+// Existing application click listener
+document.addEventListener("click", async e => {
     // Page navigation
     const page = e.target.closest("[data-page]");
     if (page) {
