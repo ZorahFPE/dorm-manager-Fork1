@@ -374,15 +374,28 @@
     const {data:{session}}=await supabase.auth.getSession();if(session)await afterLogin(session);
     supabase.auth.onAuthStateChange((_event,s)=>{if(s)afterLogin(s);else{user=null;$("#app").classList.add("hidden");$("#authScreen").classList.remove("hidden")}});
   }
-  // Dark mode button listener
+// Dark mode button listener
 $("#themeToggle").addEventListener("click", toggleTheme);
 
-
-if (notification && household) {
-   currentPage = notification.dataset.notificationPage;
-   currentTab = notification.dataset.notificationTab;
-       $("#notificationPanel").classList.add("hidden");
-       $("#notificationToggle").setAttribute(
+// Notification bell listener
+$("#notificationToggle").addEventListener("click", () => {
+    const panel = $("#notificationPanel");
+    panel.classList.toggle("hidden");
+    $("#notificationToggle").setAttribute(
+        "aria-expanded",
+        String(!panel.classList.contains("hidden"))
+    );
+});
+// Notification navigation listener
+document.addEventListener("click", async e => {
+    const notification = e.target.closest(
+        "[data-notification-page]"
+    );
+    if (notification && household) {
+        currentPage = notification.dataset.notificationPage;
+        currentTab = notification.dataset.notificationTab;
+        $("#notificationPanel").classList.add("hidden");
+        $("#notificationToggle").setAttribute(
             "aria-expanded", "false"
         );
         await render();
