@@ -88,7 +88,24 @@
     if(currentPage==="settings")return settingsPage();
   }
   async function dashboard(){
-    if(!requireHousehold()){$("#pageContent").innerHTML=pageHead("Welcome to Dorm Manager","Create a household or join one to begin.","household","Set up household");return}
+    async function dashboard() {
+    if (!requireHousehold()) {
+        $("#pageContent").innerHTML = `
+            <div class="page-heading">
+                <div>
+                    <h3>Welcome to Dorm Manager</h3>
+                    <p>Create a household or join one to begin.</p>
+                </div>
+                <button
+                    type="button"
+                    class="primary"
+                    data-page="household">
+                    Set up household
+                </button>
+            </div>
+        `;
+        return;
+    }
     const [chores,events,shopping,ann]=await Promise.all(["chores","events","shopping_items","announcements"].map(db));
     const myChores=chores.filter(x=>x.assigned_to===user.id&&x.status!=="Done");
     const upcoming=events.filter(x=>new Date(x.event_date)>=new Date()).sort((a,b)=>new Date(a.event_date)-new Date(b.event_date)).slice(0,4);
