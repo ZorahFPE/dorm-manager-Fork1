@@ -965,4 +965,7 @@ textarea {
     .settings-grid {
         grid-template-columns: 1fr;
     }
+   .nav-link.hidden {
+    display: none !important;
+}
 }
