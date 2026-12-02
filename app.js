@@ -87,8 +87,7 @@
     if(currentPage==="household")return householdPage();
     if(currentPage==="settings")return settingsPage();
   }
-  async function dashboard(){
-    async function dashboard() {
+   async function dashboard() {
     if (!requireHousehold()) {
         $("#pageContent").innerHTML = `
             <div class="page-heading">
