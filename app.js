@@ -76,6 +76,121 @@
   function tableView(rows,cols,table){if(!rows.length)return empty("Nothing here yet. Add your first item to get started.");return `<div class="table-wrap"><table class="data-table"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}<th>ACTIONS</th></tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[2]?c[2](r):esc(r[c[0]]||"—")}</td>`).join("")}<td><div class="row-actions"><button class="small-btn" data-edit="${table}:${r.id}">Edit</button><button class="small-btn" data-delete="${table}:${r.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>`}
   function panel(title,body,extra=""){return `<section class="panel"><div class="panel-head"><h3>${title}</h3>${extra}</div>${body}</section>`}
   function listRows(rows,render){return rows.length?`<div class="list">${rows.map(render).join("")}</div>`:empty("Nothing to show yet.")}
+  async function updateNotifications() {
+    const wrap = $("#notificationWrap");
+    const count = $("#notificationCount");
+    const list = $("#notificationList");
+    wrap.classList.toggle("hidden", !household);
+    if (!household || !user) {
+        list.innerHTML = "";
+        count.classList.add("hidden");
+        $("#notificationPanel").classList.add("hidden");
+        $("#notificationToggle").setAttribute("aria-expanded", "false");
+        return;
+    }
+    const householdId = household.id;
+    const userId = user.id;
+    const [chores, events, announcements] =
+        await Promise.all([
+            db("chores"),
+            db("events"),
+            db("announcements")
+        ]);
+    if (household?.id !== householdId || user?.id !== userId) {
+        return;
+    }
+    const notifications = [];
+    const now = new Date();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const nextWeek = new Date(today);
+    nextWeek.setDate(nextWeek.getDate() + 7);
+    const recent = new Date(now);
+    recent.setDate(recent.getDate() - 7);
+    // Personal chore notifications
+    chores.forEach(chore => {
+        if (
+            chore.status === "Done" ||
+            chore.assigned_to !== user.id ||
+            !chore.due_date
+        ) return;
+
+        const due = new Date(
+            chore.due_date + "T00:00:00"
+        );
+
+        if (due < today) {
+            notifications.push({
+                icon: "⚠",
+                title: chore.title,
+                message: "This chore is overdue.",
+                type: "overdue",
+                page: "calendar",
+                tab: "chores"
+            });
+        } else if (due <= nextWeek) {
+            notifications.push({
+                icon: "✓",
+                title: chore.title,
+                message: "Upcoming chore: " +
+                    due.toLocaleDateString(),
+                type: "normal",
+                page: "calendar",
+                tab: "chores"
+            });
+        }
+    });
+    // Upcoming calendar events
+    events.forEach(event => {
+        const date = new Date(event.event_date);
+        if (date >= now && date <= nextWeek) {
+            notifications.push({
+                icon: "▦",
+                title: event.title,
+                message: "Upcoming event: " +
+                    fmtDate(event.event_date),
+                type: "normal",
+                page: "calendar",
+                tab: "calendar"
+            });
+        }
+    });
+    // Recent household announcements
+    announcements.forEach(announcement => {
+        if (new Date(announcement.created_at) >= recent) {
+            notifications.push({
+                icon: "✉",
+                title: announcement.title,
+                message: "Recent household announcement.",
+                type: "normal",
+                page: "communication",
+                tab: "announcements"
+            });
+        }
+    });
+    count.textContent = notifications.length;
+    count.classList.toggle(
+        "hidden",
+        notifications.length === 0
+    );
+    list.innerHTML = notifications.length
+        ? notifications.map(n => `
+            <button
+                type="button"
+                class="notification-item ${n.type}"
+                data-notification-page="${n.page}"
+                data-notification-tab="${n.tab}">
+                <span class="notification-icon">
+                    ${n.icon}
+                </span>
+                <div>
+                    <b>${esc(n.title)}</b>
+                    <small>${esc(n.message)}</small>
+                </div>
+            </button>
+        `).join("")
+        : empty("You're all caught up!");
+}
   async function render(){
          // Hide household features until the user joins or creates a household
     const householdPages = [
@@ -95,6 +210,7 @@
     }
     $("#pageTitle").textContent=pageTitles[currentPage];$("#pageEyebrow").textContent="YOUR HOUSEHOLD";$$(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===currentPage));
     $("#sideHousehold").textContent=household?.name||"No household yet";
+    await updateNotifications();
     if(currentPage==="dashboard")return dashboard();
     if(currentPage==="calendar")return calendarPage();
     if(currentPage==="shopping")return shoppingPage();
@@ -261,6 +377,24 @@
   // Dark mode button listener
 $("#themeToggle").addEventListener("click", toggleTheme);
 
+
+if (notification && household) {
+   currentPage = notification.dataset.notificationPage;
+   currentTab = notification.dataset.notificationTab;
+       $("#notificationPanel").classList.add("hidden");
+       $("#notificationToggle").setAttribute(
+            "aria-expanded", "false"
+        );
+        await render();
+        return;
+    }
+    if (!e.target.closest("#notificationWrap")) {
+        $("#notificationPanel").classList.add("hidden");
+        $("#notificationToggle").setAttribute(
+            "aria-expanded", "false"
+        );
+    }
+});
 // Existing application click listener
 document.addEventListener("click", async e => {
     // Page navigation
