@@ -50,7 +50,31 @@
     </aside>
 
     <main class="main">
-      <header class="topbar"><button id="menuToggle" class="icon-button mobile-menu">☰</button><div><span class="eyebrow" id="pageEyebrow">YOUR SPACE</span><h2 id="pageTitle">Dashboard</h2></div><div class="top-actions"><span class="date-label" id="todayLabel"></span><button class="button" data-page="household">Household settings</button></div></header>
+    <header class="topbar">
+    <button id="menuToggle" class="icon-button mobile-menu">
+        ☰
+    </button>
+    <div>
+        <span class="eyebrow" id="pageEyebrow">
+            YOUR SPACE
+        </span>
+        <h2 id="pageTitle">Dashboard</h2>
+    </div>
+    <div class="top-actions">
+        <span class="date-label" id="todayLabel"></span>
+        <!-- Dark Mode Toggle -->
+        <button
+            class="button"
+            id="themeToggle"
+            type="button"
+            aria-pressed="false">
+            ☾ Dark Mode
+        </button>
+        <button class="button" data-page="household">
+            Household settings
+        </button>
+    </div>
+</header>
       <div id="notice" class="notice hidden"></div>
       <section id="pageContent" class="content"></section>
       <footer> Dorm Manager <span>•</span> Simple tools for shared living</footer>
