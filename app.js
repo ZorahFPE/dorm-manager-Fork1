@@ -4,6 +4,48 @@
   const $ = (s, root=document) => root.querySelector(s);
   const $$ = (s, root=document) => [...root.querySelectorAll(s)];
   const config = window.DORM_CONFIG || {};
+  /* ==========================================
+     DARK MODE / THEME MANAGEMENT
+     ========================================== */
+  const themeKey = "dorm-manager-theme";
+  let darkMode = false;
+  try {
+    darkMode = localStorage.getItem(themeKey) === "dark";
+  } catch (error) {
+    console.warn("Could not load theme preference.", error);
+  }
+  function applyTheme() {
+    document.documentElement.setAttribute(
+      "data-theme",
+      darkMode ? "dark" : "light"
+    );
+    const button = $("#themeToggle");
+    if (button) {
+      button.textContent = darkMode
+        ? "☀ Light Mode"
+        : "☾ Dark Mode";
+      button.setAttribute(
+        "aria-pressed",
+        String(darkMode)
+      );
+    }
+  }
+  function toggleTheme() {
+    darkMode = !darkMode;
+    try {
+      localStorage.setItem(
+        themeKey,
+        darkMode ? "dark" : "light"
+      );
+    } catch (error) {
+      console.warn("Could not save theme preference.", error);
+    }
+    applyTheme();
+  }
+  applyTheme();
+  /* ==========================================
+     END THEME MANAGEMENT
+     ========================================== */
   let supabase = null, user = null, profile = null, household = null, members = [];
   let authMode = "login", currentPage = "dashboard", currentTab = "shopping";
   let dialogTable = "", editingId = null, cached = {};
@@ -170,14 +212,58 @@
     const {data:{session}}=await supabase.auth.getSession();if(session)await afterLogin(session);
     supabase.auth.onAuthStateChange((_event,s)=>{if(s)afterLogin(s);else{user=null;$("#app").classList.add("hidden");$("#authScreen").classList.remove("hidden")}});
   }
-  document.addEventListener("click",async e=>{
-    const page=e.target.closest("[data-page]");if(page){currentPage=page.dataset.page;$("#sidebar").classList.remove("open");await render();return}
-    const tab=e.target.closest("[data-tab]");if(tab){currentTab=tab.dataset.tab;await render();return}
-    const add=e.target.closest("[data-add]");if(add){openForm(add.dataset.add);return}
-    const edit=e.target.closest("[data-edit]");if(edit){const [table,id]=edit.dataset.edit.split(":");openForm(table,(cached[table]||[]).find(x=>x.id===id));return}
-    const del=e.target.closest("[data-delete]");if(del){const [table,id]=del.dataset.delete.split(":");await handleDelete(table,id);return}
-    const purchased=e.target.closest("[data-purchased]");if(purchased){await markPurchased(purchased.dataset.purchased);return}
+  document.addEventListener("click", async e => {
+    // Dark mode toggle
+    if (e.target.closest("#themeToggle")) {
+      toggleTheme();
+      return;
+    }
+    // Page navigation
+    const page = e.target.closest("[data-page]");
+    if (page) {
+      currentPage = page.dataset.page;
+      $("#sidebar").classList.remove("open");
+      await render();
+      return;
+    }
+    // Tab navigation
+    const tab = e.target.closest("[data-tab]");
+    if (tab) {
+      currentTab = tab.dataset.tab;
+      await render();
+      return;
+    }
+    // Add item
+    const add = e.target.closest("[data-add]");
+    if (add) {
+      openForm(add.dataset.add);
+      return;
+    }
+    // Edit item
+    const edit = e.target.closest("[data-edit]");
+    if (edit) {
+      const [table, id] = edit.dataset.edit.split(":");
+      openForm(
+        table,
+        (cached[table] || []).find(x => x.id === id)
+      );
+      return;
+    }
+    // Delete item
+    const del = e.target.closest("[data-delete]");
+    if (del) {
+      const [table, id] = del.dataset.delete.split(":");
+      await handleDelete(table, id);
+      return;
+    }
+    // Mark item as purchased
+    const purchased = e.target.closest("[data-purchased]");
+    if (purchased) {
+      await markPurchased(purchased.dataset.purchased);
+      return;
+    }
   });
+
   // Add purchase action to shopping table rows after rendering.
   const observer=new MutationObserver(()=>{$$("#pageContent tr").forEach(tr=>{const edit=tr.querySelector('[data-edit^="shopping_items:"]');if(edit&&!tr.querySelector("[data-purchased]")){const id=edit.dataset.edit.split(":")[1];const status=tr.children[4]?.textContent;if(status==="Purchased")return;const b=document.createElement("button");b.className="small-btn";b.textContent="Purchased";b.dataset.purchased=id;tr.querySelector(".row-actions").prepend(b)}})});
   observer.observe($("#pageContent"),{childList:true,subtree:true});
