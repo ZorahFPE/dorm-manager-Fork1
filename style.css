@@ -965,6 +965,11 @@ textarea {
     .settings-grid {
         grid-template-columns: 1fr;
     }
+   .pill.overdue {
+    background: var(--danger-border);
+    color: var(--danger);
+    font-weight: 700;
+}
    .nav-link.hidden {
     display: none !important;
 }
