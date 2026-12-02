@@ -254,11 +254,7 @@
     $("#pageContent").innerHTML=`<div class="tabs"><button class="tab ${currentTab==="calendar"?"active":""}" data-tab="calendar">Calendar</button><button class="tab ${currentTab==="chores"?"active":""}" data-tab="chores">Chores</button></div>
     ${currentTab==="calendar"?pageHead("Household calendar","Keep track of shared plans and important dates.","events","Add event"):pageHead("Chore assignments","Assign tasks, set due dates, and track completion.","chores","Add chore")}
     ${currentTab==="calendar"?tableView(events,[["title","EVENT"],["event_date","DATE",r=>fmtDate(r.event_date)],["location","LOCATION"],["description","DETAILS"]],"events"):
-    tableView(chores,[["title","CHORE"],
-       ["assigned_to","ASSIGNED TO",r=>esc(memberName(r.assigned_to))],
-       ["due_date","DUE",r=>fmtDate(r.due_date)],
-       ["frequency","REPEAT"],
-       ["status", "STATUS", r => {
+    tableView(chores,[["title","CHORE"],["assigned_to","ASSIGNED TO",r=>esc(memberName(r.assigned_to))],["due_date","DUE",r=>fmtDate(r.due_date)], ["frequency","REPEAT"],["status", "STATUS", r => {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
              const due = r.due_date
