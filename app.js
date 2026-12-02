@@ -77,6 +77,22 @@
   function panel(title,body,extra=""){return `<section class="panel"><div class="panel-head"><h3>${title}</h3>${extra}</div>${body}</section>`}
   function listRows(rows,render){return rows.length?`<div class="list">${rows.map(render).join("")}</div>`:empty("Nothing to show yet.")}
   async function render(){
+         // Hide household features until the user joins or creates a household
+    const householdPages = [
+        "calendar",
+        "shopping",
+        "communication",
+        "expenses"
+    ];
+    $$(".nav-link").forEach(button => {
+        if (householdPages.includes(button.dataset.page)) {
+            button.classList.toggle("hidden", !household);
+        }
+    });
+    // Prevent access to household pages without a household
+    if (!household && householdPages.includes(currentPage)) {
+        currentPage = "household";
+    }
     $("#pageTitle").textContent=pageTitles[currentPage];$("#pageEyebrow").textContent="YOUR HOUSEHOLD";$$(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===currentPage));
     $("#sideHousehold").textContent=household?.name||"No household yet";
     if(currentPage==="dashboard")return dashboard();
