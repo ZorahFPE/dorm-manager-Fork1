@@ -261,25 +261,217 @@
     ${panel("Upcoming events",listRows(upcoming,x=>`<div class="list-row"><div class="row-main"><b>${esc(x.title)}</b><small>${fmtDate(x.event_date)}</small></div></div>`),`<button class="text-button" data-page="calendar">Calendar</button>`)}
     ${panel("Household needs",listRows(needed,x=>`<div class="list-row"><div class="row-main"><b>${esc(x.name)}</b><small>Next buyer: ${esc(memberName(x.next_buyer)||"Not assigned")}</small></div><span class="pill warn">${esc(x.status)}</span></div>`),`<button class="text-button" data-page="shopping">Shopping list</button>`)}
     ${panel("Latest announcements",listRows(ann.slice(0,3),x=>`<div class="list-row"><div class="row-main"><b>${esc(x.title)}</b><small>${esc(x.body)}</small></div></div>`),`<button class="text-button" data-page="communication">View all</button>`)}</div>`;
-  }
-  async function calendarPage(){
-    if(!requireHousehold())return;
-    const [events,chores]=await Promise.all([db("events"),db("chores")]);
-    $("#pageContent").innerHTML=`<div class="tabs"><button class="tab ${currentTab==="calendar"?"active":""}" data-tab="calendar">Calendar</button><button class="tab ${currentTab==="chores"?"active":""}" data-tab="chores">Chores</button></div>
-    ${currentTab==="calendar"?pageHead("Household calendar","Keep track of shared plans and important dates.","events","Add event"):pageHead("Chore assignments","Assign tasks, set due dates, and track completion.","chores","Add chore")}
-    ${currentTab==="calendar"?tableView(events,[["title","EVENT"],["event_date","DATE",r=>fmtDate(r.event_date)],["location","LOCATION"],["description","DETAILS"]],"events"):
-    tableView(chores,[["title","CHORE"],["assigned_to","ASSIGNED TO",r=>esc(memberName(r.assigned_to))],["due_date","DUE",r=>fmtDate(r.due_date)], ["frequency","REPEAT"],["status", "STATUS", r => {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-             const due = r.due_date
-                 ? new Date(r.due_date + "T00:00:00")
-                 : null;
-          const overdue = due && due < today && r.status !== "Done";
-          return `<span class="pill ${
-              r.status === "Done" ? "done" : overdue ? "overdue" : ""
-              }">${overdue ? "Overdue" : esc(r.status)}</span>`;
-}]],"chores")}`;
-  }
+  } 
+let calendarMonth = new Date();
+calendarMonth.setDate(1);
+function calendarDateKey(date) {
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")
+    ].join("-");
+}
+function renderMonthCalendar(events, chores) {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(
+        year, month + 1, 0
+    ).getDate();
+    const totalCells = Math.ceil(
+        (firstDay + daysInMonth) / 7
+    ) * 7;
+    const today = calendarDateKey(new Date());
+    const monthLabel = calendarMonth.toLocaleDateString(
+        undefined,
+        { month: "long", year: "numeric" }
+    );
+    let cells = "";
+    for (let i = 0; i < totalCells; i++) {
+        const date = new Date(
+            year, month, i - firstDay + 1
+        );
+        const key = calendarDateKey(date);
+        const outside = date.getMonth() !== month;
+        const dayEvents = events.filter(event =>
+            event.event_date &&
+            calendarDateKey(new Date(event.event_date)) === key
+        );
+        const dayChores = chores.filter(chore =>
+            chore.due_date === key
+        );
+        cells += `
+            <div class="calendar-day
+                ${outside ? "outside-month" : ""}
+                ${key === today ? "calendar-today" : ""}">
+                <div class="calendar-day-header">
+                    <span>${date.getDate()}</span>
+                    <button
+                        type="button"
+                        class="calendar-add"
+                        data-calendar-date="${key}"
+                        aria-label="Add event on ${key}">
+                        +
+                    </button>
+                </div>
+                ${dayEvents.map(event => `
+                    <button
+                        type="button"
+                        class="calendar-entry calendar-event"
+                        data-edit="events:${event.id}"
+                        title="${esc(event.title)}">
+                        <small>
+                            ${new Date(event.event_date)
+                                .toLocaleTimeString([], {
+                                    hour: "numeric",
+                                    minute: "2-digit"
+                                })}
+                        </small>
+                        ${esc(event.title)}
+                    </button>
+                `).join("")}
+                ${dayChores.map(chore => {
+                    const overdue =
+                        key < today &&
+                        chore.status !== "Done";
+                    return `
+                        <button
+                            type="button"
+                            class="calendar-entry calendar-chore
+                                ${overdue ? "calendar-overdue" : ""}
+                                ${chore.status === "Done"
+                                    ? "calendar-completed" : ""}"
+                            data-edit="chores:${chore.id}"
+                            title="${esc(chore.title)}">
+                            ${chore.status === "Done" ? "✓ " : ""}
+                            ${esc(chore.title)}
+                        </button>
+                    `;
+                }).join("")}
+            </div>
+        `;
+    }
+    return `
+        <section class="panel calendar-panel">
+            <div class="calendar-toolbar">
+                <h3>${monthLabel}</h3>
+                <div class="calendar-controls">
+                    <button
+                        class="button"
+                        data-calendar-nav="prev"
+                        aria-label="Previous month">
+                        ‹
+                    </button>
+                    <button
+                        class="button"
+                        data-calendar-nav="today">
+                        Today
+                    </button>
+                    <button
+                        class="button"
+                        data-calendar-nav="next"
+                        aria-label="Next month">
+                        ›
+                    </button>
+                </div>
+            </div>
+            <div class="calendar-scroll">
+                <div class="calendar-grid">
+                    ${["Sun", "Mon", "Tue", "Wed",
+                       "Thu", "Fri", "Sat"].map(day => `
+                        <div class="calendar-weekday">
+                            ${day}
+                        </div>
+                    `).join("")}
+                    ${cells}
+                </div>
+            </div>
+            <div class="calendar-legend">
+                <span>
+                    <i class="legend-event"></i> Events
+                </span>
+                <span>
+                    <i class="legend-chore"></i> Chores
+                </span>
+                <span>
+                    <i class="legend-overdue"></i> Overdue
+                </span>
+            </div>
+        </section>
+    `;
+}
+async function calendarPage() {
+    if (!requireHousehold()) return;
+    const [events, chores] = await Promise.all([
+        db("events"),
+        db("chores")
+    ]);
+    if (!["calendar", "chores"].includes(currentTab)) {
+        currentTab = "calendar";
+    }
+    const tabs = `
+        <div class="tabs">
+            <button
+                class="tab ${currentTab === "calendar"
+                    ? "active" : ""}"
+                data-tab="calendar">
+                Calendar
+            </button>
+            <button
+                class="tab ${currentTab === "chores"
+                    ? "active" : ""}"
+                data-tab="chores">
+                Chores
+            </button>
+        </div>
+    `;
+    if (currentTab === "calendar") {
+        $("#pageContent").innerHTML =
+            tabs +
+            pageHead(
+                "Household calendar",
+                "Keep track of shared plans and household responsibilities.",
+                "events",
+                "Add event"
+            ) +
+            renderMonthCalendar(events, chores) +
+            `<div style="height:18px"></div>` +
+            panel(
+                "Calendar events",
+                tableView(events, [
+                    ["title", "EVENT"],
+                    ["event_date", "DATE",
+                        r => fmtDate(r.event_date)],
+                    ["location", "LOCATION"],
+                    ["description", "DETAILS"]
+                ], "events")
+            );
+    } else {
+        $("#pageContent").innerHTML =
+            tabs +
+            pageHead(
+                "Chore assignments",
+                "Assign tasks, set due dates, and track completion.",
+                "chores",
+                "Add chore"
+            ) +
+            tableView(chores, [
+                ["title", "CHORE"],
+                ["assigned_to", "ASSIGNED TO",
+                    r => esc(memberName(r.assigned_to))],
+                ["due_date", "DUE",
+                    r => r.due_date
+                        ? new Date(
+                            r.due_date + "T00:00:00"
+                          ).toLocaleDateString()
+                        : "Not set"],
+                ["frequency", "REPEAT"],
+                ["status", "STATUS",
+                    r => choreStatus(r)]
+            ], "chores");
+    }
+}
+
   async function shoppingPage(){
     if(!requireHousehold())return;
     const [items,moving,wishlist,purchases]=await Promise.all([db("shopping_items"),db("moving_items"),db("wishlist_links"),db("shopping_purchases")]);
@@ -420,6 +612,44 @@ document.addEventListener("click", async e => {
 });
 // Existing application click listener
 document.addEventListener("click", async e => {
+    // Calendar month navigation
+    const calendarNav = e.target.closest(
+        "[data-calendar-nav]"
+    );
+    if (calendarNav) {
+        const action = calendarNav.dataset.calendarNav;
+        if (action === "prev") {
+            calendarMonth.setMonth(
+                calendarMonth.getMonth() - 1
+            );
+        }
+        if (action === "next") {
+            calendarMonth.setMonth(
+                calendarMonth.getMonth() + 1
+            );
+        }
+        if (action === "today") {
+            calendarMonth = new Date();
+            calendarMonth.setDate(1);
+        }
+        await render();
+        return;
+    }
+    // Add an event directly from a calendar date
+    const calendarDate = e.target.closest(
+        "[data-calendar-date]"
+    );
+    if (calendarDate && household) {
+        openForm("events");
+        const dateInput = $(
+            '#dialogFields input[name="event_date"]'
+        );
+        if (dateInput) {
+            dateInput.value =
+                calendarDate.dataset.calendarDate + "T12:00";
+        }
+        return;
+    }
     // Page navigation
     const page = e.target.closest("[data-page]");
     if (page) {
