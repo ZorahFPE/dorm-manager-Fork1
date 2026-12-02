@@ -61,6 +61,25 @@
         <h2 id="pageTitle">Dashboard</h2>
     </div>
     <div class="top-actions">
+      <div id="notificationWrap" class="notification-wrap hidden">
+    <button
+        type="button"
+        id="notificationToggle"
+        class="button"
+        aria-label="Notifications"
+        aria-expanded="false">
+        🔔
+        <span id="notificationCount"
+              class="notification-count hidden">0</span>
+    </button>
+    <div id="notificationPanel"
+         class="notification-panel hidden">
+        <div class="panel-head">
+            <h3>Notifications</h3>
+        </div>
+        <div id="notificationList"></div>
+    </div>
+</div>
         <span class="date-label" id="todayLabel"></span>
         <!-- Dark Mode Toggle -->
         <button
