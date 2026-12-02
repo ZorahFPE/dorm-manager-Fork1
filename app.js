@@ -76,6 +76,20 @@
   function tableView(rows,cols,table){if(!rows.length)return empty("Nothing here yet. Add your first item to get started.");return `<div class="table-wrap"><table class="data-table"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}<th>ACTIONS</th></tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[2]?c[2](r):esc(r[c[0]]||"—")}</td>`).join("")}<td><div class="row-actions"><button class="small-btn" data-edit="${table}:${r.id}">Edit</button><button class="small-btn" data-delete="${table}:${r.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>`}
   function panel(title,body,extra=""){return `<section class="panel"><div class="panel-head"><h3>${title}</h3>${extra}</div>${body}</section>`}
   function listRows(rows,render){return rows.length?`<div class="list">${rows.map(render).join("")}</div>`:empty("Nothing to show yet.")}
+   function choreStatus(chore) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = chore.due_date
+        ? new Date(chore.due_date + "T00:00:00")
+        : null;
+    const overdue =
+        due && due < today && chore.status !== "Done";
+    const status = overdue ? "Overdue" : chore.status;
+    const style = chore.status === "Done"
+        ? "done"
+        : overdue ? "overdue" : "";
+    return `<span class="pill ${style}">${esc(status)}</span>`;
+}
   async function updateNotifications() {
     const wrap = $("#notificationWrap");
     const count = $("#notificationCount");
@@ -243,7 +257,7 @@
     const needed=shopping.filter(x=>x.status!=="Purchased").slice(0,4);
     $("#pageContent").innerHTML=`<section class="welcome"><span class="eyebrow">YOUR HOUSEHOLD</span><h3>Welcome back, ${esc(profile?.full_name?.split(" ")[0]||"roommate")}!</h3><p>Here's what's happening in ${esc(household.name)}.</p></section>
     <div class="grid stats"><div class="stat"><small>My open chores</small><strong>${myChores.length}</strong></div><div class="stat"><small>Items still needed</small><strong>${shopping.filter(x=>x.status!=="Purchased").length}</strong></div><div class="stat"><small>Household members</small><strong>${members.length}</strong></div></div>
-    <div class="grid two-col">${panel("My upcoming chores",listRows(myChores.slice(0,5),x=>`<div class="list-row"><div class="row-main"><b>${esc(x.title)}</b><small>Due ${fmtDate(x.due_date)}</small></div><span class="pill">${esc(x.status)}</span></div>`),`<button class="text-button" data-page="calendar">View all</button>`)}
+    <div class="grid two-col">${panel("My upcoming chores",listRows(myChores.slice(0,5),x=>`<div class="list-row"><div class="row-main"><b>${esc(x.title)}</b><small>Due ${fmtDate(x.due_date)}</small></div>${choreStatus(x)}</div>`),`<button class="text-button" data-page="calendar">View all</button>`)}
     ${panel("Upcoming events",listRows(upcoming,x=>`<div class="list-row"><div class="row-main"><b>${esc(x.title)}</b><small>${fmtDate(x.event_date)}</small></div></div>`),`<button class="text-button" data-page="calendar">Calendar</button>`)}
     ${panel("Household needs",listRows(needed,x=>`<div class="list-row"><div class="row-main"><b>${esc(x.name)}</b><small>Next buyer: ${esc(memberName(x.next_buyer)||"Not assigned")}</small></div><span class="pill warn">${esc(x.status)}</span></div>`),`<button class="text-button" data-page="shopping">Shopping list</button>`)}
     ${panel("Latest announcements",listRows(ann.slice(0,3),x=>`<div class="list-row"><div class="row-main"><b>${esc(x.title)}</b><small>${esc(x.body)}</small></div></div>`),`<button class="text-button" data-page="communication">View all</button>`)}</div>`;
