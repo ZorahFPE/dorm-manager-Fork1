@@ -112,13 +112,12 @@ Built using HTML, CSS, JavaScript, and Supabase, Dorm Manager provides a respons
 ```text
 dorm-manager/
 │
-├── index.html
-├── style.css
+├── README.md
 ├── app.js
 ├── config.js
-├── config.example.js
+├── index.html
+├── style.css
 ├── supabase.sql
-└── README.md
 ```
 
 | File | Description |
@@ -127,7 +126,6 @@ dorm-manager/
 | style.css | Application styling, responsive layouts, dark mode, notification styling, and status indicators. |
 | app.js | Application logic, authentication, database operations, navigation, notifications, and household management. |
 | config.js | Supabase project URL and public API key. |
-| config.example.js | Example configuration file for new installations. |
 | supabase.sql | Database schema, tables, security policies, and database functions. |
 | README.md | Project documentation, installation instructions, and testing procedures. |
 
