@@ -817,7 +817,6 @@ textarea {
     text-align: center;
     margin-top: 18px;
 }
-
 /* ==================================================
    22. HOUSEHOLD MESSAGING
    ================================================== */
@@ -830,7 +829,6 @@ textarea {
     padding: 12px;
     margin-bottom: 12px;
 }
-
 .chat-message {
     max-width: 80%;
     padding: 9px 11px;
@@ -849,7 +847,6 @@ textarea {
     font-size: 10px;
     margin-top: 5px;
 }
-
 /* ==================================================
    23. PROGRESS BARS
    ================================================== */
@@ -864,7 +861,6 @@ textarea {
     display: block;
     background: var(--accent);
 }
-
 /* ==================================================
    24. LINKS
    ================================================== */
@@ -872,11 +868,9 @@ textarea {
     color: var(--accent-dark);
     font-size: 12px;
 }
-
 /* ==================================================
    25. TABLET RESPONSIVE DESIGN
    ================================================== */
-
 @media (max-width: 850px) {
     .sidebar {
         transform: translateX(-100%);
@@ -907,11 +901,9 @@ textarea {
         grid-template-columns: 1fr;
     }
 }
-
 /* ==================================================
    26. MOBILE RESPONSIVE DESIGN
    ================================================== */
-
 @media (max-width: 560px) {
     .main {
         padding: 0 14px 18px;
@@ -928,13 +920,11 @@ textarea {
     .top-actions .button {
         display: none;
     }
-
     /* Keep dark mode available on mobile */
     .top-actions #themeToggle {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-
         padding: 8px 10px;
         font-size: 11px;
     }
@@ -965,12 +955,102 @@ textarea {
     .settings-grid {
         grid-template-columns: 1fr;
     }
-   .pill.overdue {
+}
+   /* Notification Center */
+.notification-wrap {
+    position: relative;
+}
+#notificationToggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    font-size: 16px;
+}
+.notification-count {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    background: #c94c4c;
+    color: white;
+    border-radius: 20px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    font-size: 10px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+}
+.notification-panel {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 340px;
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 16px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--dialog-shadow);
+    z-index: 15;
+}
+.notification-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+}
+.notification-item:hover {
+    background: var(--soft);
+    border-radius: 7px;
+}
+.notification-item:last-child {
+    border-bottom: 0;
+}
+.notification-item b {
+    display: block;
+    font-size: 13px;
+}
+.notification-item small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
+}
+.notification-icon {
+    font-size: 19px;
+    color: var(--accent-dark);
+}
+.notification-item.overdue .notification-icon {
+    color: var(--danger);
+}
+@media (max-width: 560px) {
+    .top-actions #notificationToggle {
+        display: inline-flex;
+    }
+    .notification-panel {
+        position: fixed;
+        top: 80px;
+        left: 14px;
+        right: 14px;
+        width: auto;
+    }
+}
+.pill.overdue {
     background: var(--danger-border);
     color: var(--danger);
     font-weight: 700;
 }
-   .nav-link.hidden {
+
+.nav-link.hidden {
     display: none !important;
-}
 }
