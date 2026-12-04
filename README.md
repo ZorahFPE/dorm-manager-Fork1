@@ -1,3 +1,5 @@
+**Review copy:** Start with [START-HERE.md](START-HERE.md) before connecting a database.
+
 # Dorm Manager
 
 Dorm Manager is a web-based household management application designed to help roommates organize shared responsibilities, coordinate activities, communicate, and manage household expenses through a centralized platform.
@@ -16,7 +18,8 @@ Built using HTML, CSS, JavaScript, and Supabase, Dorm Manager provides a respons
 - Create a household or join an existing household using a unique invite code.
 - View household members and manage household information.
 - Edit personal profile information.
-- Request password reset emails.
+- Reset a forgotten password by email from login or settings.
+- Transfer ownership, leave a household, remove members, and delete your own account.
 - Automatically hide household-specific navigation until a user creates or joins a household.
 
 ### Dashboard
@@ -62,6 +65,7 @@ Built using HTML, CSS, JavaScript, and Supabase, Dorm Manager provides a respons
 - Categorize expenses.
 - Track expense dates and descriptions.
 - View total recorded household spending.
+- Split new bills equally, view what you owe, and confirm repayments as the payer.
 
 ### Notification Center
 
@@ -140,7 +144,7 @@ Dorm Manager does not require compilation, package installation, or a dedicated 
 3. Open the SQL Editor in the Supabase dashboard.
 4. Open the provided `supabase.sql` file.
 5. Copy the entire file into a new SQL query.
-6. Execute the query to initialize the database schema, security policies, and database functions.
+6. Execute the query, then run `migrations/001-roommates.sql` in a second query. For a test database that already has the original schema, run only the migration.
 7. Navigate to the project API settings.
 8. Copy the project URL and public API key.
 
@@ -148,7 +152,7 @@ This setup is only required when creating a new application database. Existing d
 
 ### 2. Configure the Application
 
-Create a copy of `config.example.js` and rename it to `config.js`.
+Edit the included placeholder `config.js` in your test copy.
 
 Update the configuration with the appropriate Supabase project information:
 
@@ -252,13 +256,13 @@ For classroom demonstrations, use dedicated test accounts and fictional househol
 ## Current Limitations
 
 - Each user can currently belong to one household.
-- Calendar events are displayed in a list rather than a traditional monthly calendar grid.
+- Calendar includes a month view.
 - Chore recurrence preferences can be recorded, but recurring chores are not automatically generated or reassigned.
 - Notifications are generated from existing household records and refresh when application pages are rendered.
 - Background push notifications and persistent notification read receipts are not currently supported.
 - Household messages refresh when the communication page is rendered rather than through live subscriptions.
 - Anonymous suggestions hide the author's displayed name but do not provide complete database-level anonymity.
-- Expenses are recorded and totaled, but automatic expense splitting and settlement tracking are not currently implemented.
+- New expenses can be split equally; old expenses remain spending records. Repayments are recorded manually, with no money transfer.
 - The application requires internet access and an available Supabase project.
 
 ## Future Development
@@ -267,8 +271,7 @@ Potential improvements include:
 
 - Automatic recurring chore generation.
 - Automatic chore rotation between household members.
-- Equal and customized expense splitting.
-- Household expense balances and settlement tracking.
+- Custom shares for selected roommates.
 - Household points and rewards system.
 - Household contribution leaderboard.
 - Household voting and polls.
@@ -276,7 +279,6 @@ Potential improvements include:
 - Real-time messaging.
 - Direct messages between household members.
 - Notification preferences and push notifications.
-- Monthly calendar view.
 - Household rules and agreements.
 - Document and file uploads.
 - Household spending analytics.

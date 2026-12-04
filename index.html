@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css?v=5">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script defer src="app.js?v=11"></script>
+  <script defer src="app.js?v=12"></script>
 </head>
 <body>
   <div id="authScreen" class="auth-screen">
@@ -26,6 +26,7 @@
         <label>Password<input id="authPassword" type="password" required minlength="6" autocomplete="current-password"></label>
         <button class="primary full" type="submit" id="authSubmit">Log in</button>
       </form>
+      <button type="button" class="text-button" id="forgotPassword">Forgot password? Email me a link</button>
       <p id="authMessage" class="message" aria-live="polite"></p>
       <p class="tiny muted">Your household data is private to its members.</p>
     </section>

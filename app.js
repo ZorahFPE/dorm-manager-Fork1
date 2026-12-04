@@ -68,12 +68,12 @@
   function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
   function notice(msg){const el=$("#notice");el.textContent=msg;el.classList.toggle("hidden",!msg)}
   function requireHousehold(){if(!household){notice("Create a household or join one to start using shared features.");return false}notice("");return true}
-  async function db(table){if(!requireHousehold())return [];const {data,error}=await supabase.from(table).select("*").eq("household_id",household.id).order("created_at",{ascending:false});if(error){toast(error.message);return []}cached[table]=data||[];return cached[table]}
+  async function db(table){if(!requireHousehold())return [];const {data,error}=await supabase.from(table).select("*").eq("household_id",household.id).order(table==="shopping_purchases"?"purchased_at":"created_at",{ascending:false});if(error){toast(error.message);return []}cached[table]=data||[];return cached[table]}
   async function save(table,payload,id){let q=supabase.from(table);const row={...payload,household_id:household.id};const result=id?await q.update(row).eq("id",id).select().single():await q.insert(row).select().single();if(result.error)throw result.error;return result.data}
-  async function remove(table,id){const {error}=await supabase.from(table).delete().eq("id",id);if(error)throw error}
+  async function remove(table,id){const {error}=await supabase.from(table).delete().eq("id",id).select("id").single();if(error)throw error}
   function empty(msg){return `<div class="empty">${esc(msg)}</div>`}
   function pageHead(title,desc,button,label){return `<div class="page-heading"><div><h3>${title}</h3><p>${desc}</p></div>${button?`<button class="primary" data-add="${button}">+ ${label||"Add new"}</button>`:""}</div>`}
-  function tableView(rows,cols,table){if(!rows.length)return empty("Nothing here yet. Add your first item to get started.");return `<div class="table-wrap"><table class="data-table"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}<th>ACTIONS</th></tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[2]?c[2](r):esc(r[c[0]]||"—")}</td>`).join("")}<td><div class="row-actions"><button class="small-btn" data-edit="${table}:${r.id}">Edit</button><button class="small-btn" data-delete="${table}:${r.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>`}
+  function tableView(rows,cols,table){if(!rows.length)return empty("Nothing here yet. Add your first item to get started.");return `<div class="table-wrap"><table class="data-table"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}<th>ACTIONS</th></tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[2]?c[2](r):esc(r[c[0]]||"—")}</td>`).join("")}<td><div class="row-actions"><button class="small-btn" data-edit="${table}:${r.id}">Edit</button>${table!=="expenses" || !r.split_equally || r.paid_by===user.id?`<button class="small-btn" data-delete="${table}:${r.id}">Delete</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`}
   function panel(title,body,extra=""){return `<section class="panel"><div class="panel-head"><h3>${title}</h3>${extra}</div>${body}</section>`}
   function listRows(rows,render){return rows.length?`<div class="list">${rows.map(render).join("")}</div>`:empty("Nothing to show yet.")}
    function choreStatus(chore) {
@@ -501,6 +501,26 @@ async function calendarPage() {
     if(!requireHousehold())return;
     const rows=await db("expenses"),sum=rows.reduce((a,x)=>a+Number(x.amount||0),0);
     $("#pageContent").innerHTML=pageHead("Household expenses","Keep a shared record of household spending.","expenses","Add expense")+`<div class="grid stats"><div class="stat"><small>Total recorded expenses</small><strong>$${sum.toFixed(2)}</strong></div><div class="stat"><small>Number of expenses</small><strong>${rows.length}</strong></div><div class="stat"><small>Household members</small><strong>${members.length}</strong></div></div>`+tableView(rows,[["description","DESCRIPTION"],["amount","AMOUNT",r=>`$${Number(r.amount).toFixed(2)}`],["paid_by","PAID BY",r=>esc(memberName(r.paid_by)||"Not assigned")],["category","CATEGORY"],["expense_date","DATE",r=>fmtDate(r.expense_date)]],"expenses");
+    await showSplits(rows);
+  }
+  function money(cents){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);}
+  function financeName(id){return members.find(m=>m.user_id===id)?.display_name || "Former member";}
+  async function showSplits(rows){
+    const active=household.id;
+    const {data,error}=await supabase.from("expense_shares").select("id,expense_id,member_id,cents,settled,expenses!inner(household_id)").eq("expenses.household_id",active);
+    if(currentPage!=="expenses" || household?.id!==active)return;
+    if(error){notice("Could not load expense splits: "+error.message);return;}
+    let owed=0,receivable=0;
+    const bills=rows.filter(r=>r.split_equally).map(r=>{
+      const shares=data.filter(s=>s.expense_id===r.id);
+      return panel(esc(r.description),listRows(shares,s=>{
+        if(!s.settled && s.member_id===user.id)owed+=Number(s.cents);
+        if(!s.settled && user.id===r.paid_by)receivable+=Number(s.cents);
+        const isPayer=s.member_id && s.member_id===r.paid_by;
+        return `<div class="list-row"><div class="row-main"><b>${esc(financeName(s.member_id))} · ${money(s.cents)}</b><small>${isPayer?"Payer’s share":s.settled?"Settled":"Owes "+esc(financeName(r.paid_by))}</small></div>${!s.settled && r.paid_by===user.id?`<button class="small-btn" data-repayment="${s.id}">Confirm received</button>`:""}</div>`;
+      }));
+    });
+    $("#pageContent").insertAdjacentHTML("beforeend",panel("My outstanding balance",`<p>You owe <b>${money(owed)}</b>. Roommates owe you <b>${money(receivable)}</b>.</p>`)+bills.join(""));
   }
   async function householdPage(){
     const contacts=household?await db("household_contacts"):[];
@@ -509,12 +529,13 @@ async function calendarPage() {
       return;
     }
     $("#pageContent").innerHTML=`<div class="grid two-col"><section class="panel"><div class="panel-head"><h3>Household overview</h3></div><p><b>${esc(household.name)}</b></p><p class="muted">${esc(household.location||"No location added")}</p><p class="tiny muted">Invite code</p><div class="inline-form"><input readonly value="${esc(household.invite_code)}" id="inviteCode"><button class="button" id="copyCode">Copy</button></div><p class="tiny muted">Share this code only with people you want to add to your household.</p></section>
-    <section class="panel"><h3>Members</h3>${listRows(members,m=>`<div class="list-row"><div class="avatar">${esc((m.display_name||"U").charAt(0).toUpperCase())}</div><div class="row-main"><b>${esc(m.display_name||"Roommate")}</b><small>${esc(m.role||"member")}</small></div></div>`)}</section></div>
+    <section class="panel"><h3>Members</h3>${listRows(members,m=>`<div class="list-row"><div class="avatar">${esc((m.display_name||"U").charAt(0).toUpperCase())}</div><div class="row-main"><b>${esc(m.display_name||"Roommate")}</b><small>${esc(m.role||"member")}</small></div>${household.owner_id===user.id && m.user_id!==user.id?`<div class="row-actions"><button class="button" data-member-action="transfer" data-member="${m.user_id}">Make owner</button><button class="button" data-member-action="remove" data-member="${m.user_id}">Remove</button></div>`:""}</div>`)}</section></div>
     <div style="height:16px"></div>${pageHead("Household contacts","Useful contacts such as your RA, maintenance, or housing office.","household_contacts","Add contact")}${tableView(contacts,[["name","NAME"],["role","ROLE"],["phone","PHONE"],["email","EMAIL"],["notes","NOTES"]],"household_contacts")}
-    <div class="panel" style="margin-top:16px"><h3>Household details</h3><p class="muted tiny">To change the household name or location, use the edit controls below.</p><button class="button" id="editHousehold">Edit household details</button></div>`;
+    <div class="panel" style="margin-top:16px"><h3>Household details</h3><p class="muted tiny">To change the household name or location, use the edit controls below.</p>${household.owner_id===user.id?'<button class="button" id="editHousehold">Edit household details</button>':""}
+    ${household.owner_id!==user.id?'<button class="button" data-member-action="leave">Leave household</button>':members.length===1?'<button class="button" data-member-action="close">Close household</button>':'<p>To leave, make another roommate the owner first.</p>'}</div>`;
   }
   function settingsPage(){
-    $("#pageContent").innerHTML=`<div class="grid settings-grid"><section class="panel"><h3>My profile</h3><form id="profileForm" class="stack"><label>Full name<input name="full_name" value="${esc(profile?.full_name||"")}" required></label><label>Email<input value="${esc(user.email)}" disabled></label><button class="primary">Save profile</button></form></section><section class="panel"><h3>Account</h3><p class="muted">Signed in as ${esc(user.email)}.</p><button class="button" id="resetPassword">Send password reset email</button><p class="tiny muted">Notification preferences and household rules can be added to this section as your project develops.</p></section></div>`;
+    $("#pageContent").innerHTML=`<div class="grid settings-grid"><section class="panel"><h3>My profile</h3><form id="profileForm" class="stack"><label>Full name<input name="full_name" value="${esc(profile?.full_name||"")}" required></label><label>Email<input value="${esc(user.email)}" disabled></label><button class="primary">Save profile</button></form></section><section class="panel"><h3>Account</h3><p class="muted">Signed in as ${esc(user.email)}.</p><button class="button" id="resetPassword">Send password reset email</button><p class="tiny muted">${household?"Leave your household before deleting your login.":"Deleting your account permanently removes your login and profile."}</p><button class="button" id="deleteAccount" ${household?"disabled":""}>Delete my account</button></section></div>`;
   }
   function openForm(table,row=null){
     if(!requireHousehold())return;
@@ -528,18 +549,31 @@ async function calendarPage() {
       else field=`<input name="${key}" type="${type}" value="${esc(val)}" ${required?"required":""} ${type==="number"?'min="0" step="0.01"':""}>`;
       return `<label class="${type==="textarea"?"wide":""}">${label}${field}</label>`;
     }).join("");
+    if(table==="expenses"){
+      const payer=$('[name="paid_by"]',$("#dialogFields"));
+      if(!row)payer.value=user.id;
+      if(row?.split_equally){
+        payer.disabled=true;
+        $('[name="amount"]',$("#dialogFields")).readOnly=true;
+      }
+      if(!row)$("#dialogFields").insertAdjacentHTML("beforeend",'<label class="wide"><input type="checkbox" checked name="split_equally"> Split equally among current roommates (including payer)</label>');
+    }
     $("#itemDialog").showModal();
   }
   async function submitItem(form){
     const data=Object.fromEntries(new FormData(form).entries());
     for(const [k,v] of Object.entries(data)){if(k==="amount")data[k]=Number(v);if(k==="anonymous")data[k]=true;}
+    for(const [key,,type] of tableLabels[dialogTable].fields){
+      if((type==="member"||type==="date") && data[key]==="")data[key]=null;
+    }
+    if(dialogTable==="expenses"&&!editingId)data.split_equally=data.split_equally==="on";
     if(dialogTable==="suggestions")data.created_by=user.id;
     if(dialogTable==="messages")data.created_by=user.id;
     if(dialogTable==="shopping_items"&&data.status==="Purchased"&&!editingId){data.last_bought_by=user.id;}
     if(dialogTable==="chores"&&data.status==="Done")data.completed_at=new Date().toISOString();
     try{await save(dialogTable,data,editingId);$("#itemDialog").close();toast("Saved successfully.");await render()}catch(e){toast(e.message||"Could not save item.")};
   }
-  async function handleDelete(table,id){if(!confirm("Delete this item?"))return;try{await remove(table,id);toast("Deleted.");await render()}catch(e){toast(e.message)}}
+  async function handleDelete(table,id){if(!confirm(table==="expenses"?"Delete this expense and any recorded splits and repayments?":"Delete this item?"))return;try{await remove(table,id);toast("Deleted.");await render()}catch(e){toast(e.message)}}
   async function markPurchased(id){
     try{
       const item=(cached.shopping_items||[]).find(x=>x.id===id);if(!item)return;
@@ -552,7 +586,7 @@ async function calendarPage() {
   async function loadHousehold(){
     const {data:mem}=await supabase.from("household_members").select("household_id,role").eq("user_id",user.id).limit(1).maybeSingle();
     if(mem){const {data:h}=await supabase.from("households").select("*").eq("id",mem.household_id).single();household=h;await loadMembers()}
-    else household=null;
+    else { household=null; members=[]; cached={}; }
   }
   async function loadMembers(){
     if(!household)return;
@@ -570,11 +604,11 @@ async function calendarPage() {
   function authMessage(t){$("#authMessage").textContent=t}
   async function init(){
     if(!config.SUPABASE_URL||!config.SUPABASE_ANON_KEY||config.SUPABASE_URL.includes("YOUR-PROJECT")){
-      $("#authMessage").textContent="Setup needed: copy config.example.js to config.js and add your Supabase project URL and anon key.";return;
+      $("#authMessage").textContent="Setup needed: open config.js and add your test Supabase URL and public key.";return;
     }
     supabase=window.supabase.createClient(config.SUPABASE_URL,config.SUPABASE_ANON_KEY);
-    const {data:{session}}=await supabase.auth.getSession();if(session)await afterLogin(session);
-    supabase.auth.onAuthStateChange((_event,s)=>{if(s)afterLogin(s);else{user=null;$("#app").classList.add("hidden");$("#authScreen").classList.remove("hidden")}});
+
+    supabase.auth.onAuthStateChange((_event,s)=>{if(s){if(!user || s.user.id!==user.id) setTimeout(()=>afterLogin(s),0);}else{user=null;profile=null;household=null;members=[];cached={};$("#pageContent").replaceChildren();$("#app").classList.add("hidden");$("#authScreen").classList.remove("hidden")}});
   }
 // Dark mode button listener
 $("#themeToggle").addEventListener("click", toggleTheme);
@@ -715,9 +749,44 @@ document.addEventListener("click", async e => {
     if(e.target.id==="profileForm"){e.preventDefault();const full_name=new FormData(e.target).get("full_name");try{const {error}=await supabase.from("profiles").upsert({id:user.id,full_name});if(error)throw error;profile={...profile,full_name};$("#userName").textContent=full_name;toast("Profile updated.")}catch(err){toast(err.message)}}
   });
   $("#pageContent").addEventListener("click",async e=>{
+    const button=e.target.closest("button");
+    if(button?.dataset.memberAction || button?.dataset.repayment || button?.id==="deleteAccount"){
+      button.disabled=true;
+      try{
+        let result;
+        if(button.id==="deleteAccount"){
+          if(prompt("This permanently deletes your Dormhub login and profile. Type DELETE to continue.")!=="DELETE")return;
+          result=await supabase.rpc("delete_my_account");
+          if(result.error)throw result.error;
+          await supabase.auth.signOut({scope:"local"}); location.replace(new URL("index.html",location.href));return;
+        }else if(button.dataset.repayment){
+          if(!confirm("Confirm you received this roommate’s payment?"))return;
+          result=await supabase.rpc("record_repayment",{share_id:button.dataset.repayment});
+        }else{
+          const action=button.dataset.memberAction,target=button.dataset.member||user.id;
+          const question={remove:"Remove "+financeName(target)+" and replace the old invite code?",transfer:"Give ownership of this household to "+financeName(target)+"?",leave:"Leave this household? The invite code will change.",close:"Permanently delete this household and ALL of its shared records? Your login will remain."}[action];
+          if(!confirm(question))return;
+          result=await supabase.rpc("manage_roommate",{hid:household.id,action,target});
+        }
+        if(result.error)throw result.error;
+        cached={};await loadHousehold();await render();toast("Updated.");
+      }catch(err){notice(err.message);}finally{button.disabled=false;}return;
+    }
     if(e.target.id==="copyCode"){await navigator.clipboard.writeText($("#inviteCode").value);toast("Invite code copied.");}
     if(e.target.id==="editHousehold"){const name=prompt("Household name",household.name);if(name===null)return;const location=prompt("Location",household.location||"");const {error}=await supabase.from("households").update({name,location}).eq("id",household.id);if(error)toast(error.message);else{await loadHousehold();await render();toast("Household updated.")}}
-    if(e.target.id==="resetPassword"){const {error}=await supabase.auth.resetPasswordForEmail(user.email);toast(error?error.message:"Password reset email sent.");}
+    if(e.target.id==="resetPassword"){try{await sendReset(user.email);toast("Check your inbox for a reset link.");}catch(err){toast(err.message);}}
   });
+  async function sendReset(email){
+    if(!supabase) throw Error("Configure the test project first.");
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:new URL("reset.html", location.href).href});
+    if(error) throw error;
+  }
+  $("#forgotPassword").onclick=async e=>{
+    const email=$("#authEmail");
+    if(!email.reportValidity())return;
+    const button=e.currentTarget;button.disabled=true;
+    try{await sendReset(email.value.trim());authMessage("If that account exists, check your inbox for a reset link.");}
+    catch(err){authMessage(err.message);}finally{button.disabled=false;}
+  };
   init();
 })();
